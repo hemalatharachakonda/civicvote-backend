@@ -1,5 +1,6 @@
 package com.civicvote.auth.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -14,5 +15,7 @@ public class VoterListResponse {
     private String state;
     private String organization;
     private String city;
-    private boolean isActive;
+
+    @JsonProperty("isActive")
+    private boolean active;
 }

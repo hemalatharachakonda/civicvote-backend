@@ -7,6 +7,7 @@ import com.civicvote.voting.dto.CastVoteRequest;
 import com.civicvote.voting.dto.ElectionInfo;
 import com.civicvote.voting.dto.VoteConfirmation;
 import com.civicvote.voting.dto.VoterProfile;
+import com.civicvote.voting.exception.ResultServiceUnavailableException;
 import com.civicvote.voting.model.VoteRecord;
 import com.civicvote.voting.repository.VoteRecordRepository;
 import org.springframework.stereotype.Service;
@@ -82,9 +83,16 @@ public class VotingService {
         record.setVotedAt(LocalDateTime.now());
         voteRecordRepository.save(record);
 
-        // Send the actual ballot (electionId + candidateId, no voter identity)
-        // to Result Service - this is the required Voting -> Result call
-        resultClient.recordVote(request.getElectionId(), request.getCandidateId(), bearerToken);
+        // Send the ballot (electionId + candidateId, no voter identity) to Result Service.
+        // If that fails, undo the "has voted" record so the voter is not locked out
+        // of an election whose ballot was never counted.
+        try {
+            resultClient.recordVote(request.getElectionId(), request.getCandidateId(), bearerToken);
+        } catch (Exception e) {
+            voteRecordRepository.delete(record);
+            throw new ResultServiceUnavailableException(
+                    "Your vote could not be recorded right now. Please try again in a moment.");
+        }
 
         return new VoteConfirmation("Vote cast successfully", request.getElectionId(), record.getVotedAt());
     }

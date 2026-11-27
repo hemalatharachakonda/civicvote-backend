@@ -1,8 +1,10 @@
 package com.civicvote.voting.client;
 
 import com.civicvote.voting.dto.RecordVoteRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
@@ -11,16 +13,18 @@ public class ResultClient {
 
     private final RestTemplate restTemplate;
 
+    @Value("${internal.api-key}")
+    private String internalApiKey;
+
     public ResultClient(RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
     }
 
     /**
      * The required Voting -> Result inter-service call from PS019.
-     * Forwards the voter's own JWT (via Authorization header) so Result
-     * Service's security filter accepts the request - Result Service never
-     * learns WHO the voter is beyond what the token's subject contains,
-     * and this endpoint never persists that email anywhere.
+     * Sends the voter's JWT plus a secret internal key. Result Service rejects
+     * /results/record calls that don't carry the key, so voters cannot post
+     * ballots directly through the gateway.
      */
     public void recordVote(Long electionId, Long candidateId, String bearerToken) {
         RecordVoteRequest request = new RecordVoteRequest();
@@ -29,7 +33,8 @@ public class ResultClient {
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("Authorization", bearerToken);
-        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        headers.set("X-Internal-Key", internalApiKey);
+        headers.setContentType(MediaType.APPLICATION_JSON);
 
         HttpEntity<RecordVoteRequest> entity = new HttpEntity<>(request, headers);
 
