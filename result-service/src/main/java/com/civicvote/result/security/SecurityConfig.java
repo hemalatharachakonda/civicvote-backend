@@ -25,12 +25,12 @@ public class SecurityConfig {
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Export is admin-only; must come before the general permitAll rule below
+                // Admin-only endpoints must come before the general permitAll rule below
                 .requestMatchers(HttpMethod.GET, "/results/*/export").hasRole("ADMIN")
-                // Public read access - transparent results, matches PS019 requirement
+                .requestMatchers(HttpMethod.GET, "/results/*/audit").hasRole("ADMIN")
+                // Public read access - transparent results
                 .requestMatchers(HttpMethod.GET, "/results/**").permitAll()
-                // Only Voting Service forwards a request here (carrying the voter's
-                // own token) - any authenticated caller (voter or admin) is accepted
+                // Further protected by the internal key check in ResultController
                 .requestMatchers(HttpMethod.POST, "/results/record").authenticated()
                 .anyRequest().authenticated()
             )

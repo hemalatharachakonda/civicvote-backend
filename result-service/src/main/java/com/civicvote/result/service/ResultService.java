@@ -5,14 +5,18 @@ import com.civicvote.result.client.ElectionClient;
 import com.civicvote.result.dto.*;
 import com.civicvote.result.model.CastVote;
 import com.civicvote.result.repository.CastVoteRepository;
+import com.civicvote.result.util.HashUtil;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
 public class ResultService {
+
+    private static final int MAX_CHAIN_ATTEMPTS = 5;
 
     private final CastVoteRepository castVoteRepository;
     private final ElectionClient electionClient;
@@ -24,12 +28,36 @@ public class ResultService {
         this.authClient = authClient;
     }
 
+    /**
+     * Appends an anonymous ballot to the election's hash chain. If two votes
+     * arrive at the same moment, the unique (election, sequence) constraint
+     * rejects the second one and we retry with the new chain tip.
+     */
     public void recordVote(RecordVoteRequest request) {
-        CastVote vote = new CastVote();
-        vote.setElectionId(request.getElectionId());
-        vote.setCandidateId(request.getCandidateId());
-        vote.setCastAt(LocalDateTime.now());
-        castVoteRepository.save(vote);
+        for (int attempt = 1; attempt <= MAX_CHAIN_ATTEMPTS; attempt++) {
+            Optional<CastVote> last = castVoteRepository
+                    .findTopByElectionIdAndBallotHashIsNotNullOrderBySequenceNumberDesc(request.getElectionId());
+
+            long sequence = last.map(v -> v.getSequenceNumber() + 1).orElse(1L);
+            String previousHash = last.map(CastVote::getBallotHash).orElse(HashUtil.GENESIS);
+
+            CastVote vote = new CastVote();
+            vote.setElectionId(request.getElectionId());
+            vote.setCandidateId(request.getCandidateId());
+            vote.setSequenceNumber(sequence);
+            vote.setPreviousHash(previousHash);
+            vote.setBallotHash(HashUtil.computeHash(
+                    request.getElectionId(), sequence, request.getCandidateId(), previousHash));
+
+            try {
+                castVoteRepository.saveAndFlush(vote);
+                return;
+            } catch (DataIntegrityViolationException e) {
+                if (attempt == MAX_CHAIN_ATTEMPTS) {
+                    throw new RuntimeException("Could not record the ballot, please try again");
+                }
+            }
+        }
     }
 
     public ElectionResultResponse getResults(Long electionId) {
@@ -80,7 +108,6 @@ public class ResultService {
                .append(escapeCsv(row.getParty())).append(",")
                .append(row.getVoteCount()).append("\n");
         }
-
         return csv.toString();
     }
 

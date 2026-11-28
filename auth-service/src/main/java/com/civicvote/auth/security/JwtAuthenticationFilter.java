@@ -34,11 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
 
-            boolean valid = jwtUtil.isTokenValid(token);
-            System.out.println("TOKEN RECEIVED: [" + token + "]");
-            System.out.println("TOKEN VALID: " + valid);
-
-            if (valid) {
+            if (jwtUtil.isTokenValid(token)) {
                 String email = jwtUtil.extractEmail(token);
                 String role = jwtUtil.extractRole(token);
 
