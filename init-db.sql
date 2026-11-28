@@ -1,0 +1,4 @@
+CREATE DATABASE auth_db;
+CREATE DATABASE election_db;
+CREATE DATABASE voting_db;
+CREATE DATABASE result_db;

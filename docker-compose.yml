@@ -1,0 +1,97 @@
+x-service-env: &service-env
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+  JWT_SECRET: ${JWT_SECRET:-civicvote-super-secret-key-change-this-in-production-123456}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:-civicvote-internal-key-change-me-987654}
+  SPRING_DATASOURCE_USERNAME: postgres
+  SPRING_DATASOURCE_PASSWORD: Hemalatha704@.
+  JAVA_TOOL_OPTIONS: "-Xmx256m"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Hemalatha704@.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  eureka-server:
+    build: ./eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx256m"
+
+  auth-service:
+    build: ./auth-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+    restart: on-failure
+
+  election-service:
+    build: ./election-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/election_db
+    volumes:
+      - election-uploads:/app/uploads
+    restart: on-failure
+
+  voting-service:
+    build: ./voting-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/voting_db
+    restart: on-failure
+
+  result-service:
+    build: ./result-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/result_db
+    restart: on-failure
+
+  api-gateway:
+    build: ./MS-API-GATEWAY
+    depends_on:
+      - eureka-server
+    ports:
+      - "8091:8091"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: "-Xmx256m"
+    restart: on-failure
+
+volumes:
+  pgdata:
+  election-uploads:
