@@ -1,7 +1,7 @@
 package com.civicvote.voting.dto;
 
-import lombok.Data;
 import lombok.AllArgsConstructor;
+import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
@@ -15,4 +15,7 @@ public class VoterProfile {
     private String state;
     private String organization;
     private String city;
+    // Live account state from the Auth Service (wrapper types so a missing value is detectable)
+    private Boolean active;
+    private Boolean mustChangePassword;
 }

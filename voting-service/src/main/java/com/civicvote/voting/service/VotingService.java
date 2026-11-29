@@ -56,13 +56,21 @@ public class VotingService {
             throw new RuntimeException("Invalid candidate for this election");
         }
 
-        // Rule 4: voter eligibility - POLITICAL matches on state only;
-        // ORGANIZATION matches on organization + city + state together
+        // Rule 4: the voter's LIVE account state, read from the Auth Service on every vote
+        // (the token alone is not enough: it can be up to 24 hours old)
         VoterProfile voter = authClient.getMyProfile(bearerToken);
         if (voter == null) {
             throw new RuntimeException("Unable to verify voter eligibility");
         }
+        if (!Boolean.TRUE.equals(voter.getActive())) {
+            throw new RuntimeException("Your account has been deactivated");
+        }
+        if (!Boolean.FALSE.equals(voter.getMustChangePassword())) {
+            throw new RuntimeException("Please set your own password before voting");
+        }
 
+        // Rule 5: voter eligibility - POLITICAL matches on state only;
+        // ORGANIZATION matches on organization + city + state together
         if ("POLITICAL".equals(election.getElectionType())) {
             if (!Objects.equals(voter.getState(), election.getState())) {
                 throw new RuntimeException("You are not eligible to vote in this election - state does not match");

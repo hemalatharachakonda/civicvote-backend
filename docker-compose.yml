@@ -4,7 +4,7 @@ x-service-env: &service-env
   JWT_SECRET: ${JWT_SECRET:-civicvote-super-secret-key-change-this-in-production-123456}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:-civicvote-internal-key-change-me-987654}
   SPRING_DATASOURCE_USERNAME: postgres
-  SPRING_DATASOURCE_PASSWORD: Hemalatha704@.
+  SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
   JAVA_TOOL_OPTIONS: "-Xmx256m"
 
 services:
@@ -12,7 +12,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: Hemalatha704@.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro

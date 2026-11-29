@@ -1,9 +1,15 @@
 package com.civicvote.auth.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -21,4 +27,8 @@ public class PasswordResetOtp {
     private String otpCode;
     private LocalDateTime expiryTime;
     private boolean used;
+
+    // Wrong guesses so far; the code is dead after too many
+    @Column(columnDefinition = "integer default 0")
+    private int attempts;
 }

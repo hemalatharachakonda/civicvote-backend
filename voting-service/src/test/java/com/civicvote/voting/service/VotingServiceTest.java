@@ -72,12 +72,15 @@ class VotingServiceTest {
         return e;
     }
 
+    /** An activated, active voter whose details match the election. */
     private VoterProfile eligibleVoter() {
         VoterProfile v = new VoterProfile();
         v.setEmail(EMAIL);
         v.setState("Tamil Nadu");
         v.setOrganization("CivicVote Org");
         v.setCity("Chennai");
+        v.setActive(true);
+        v.setMustChangePassword(false);
         return v;
     }
 
@@ -126,6 +129,49 @@ class VotingServiceTest {
                 () -> votingService.castVote(request(1L, 10L), EMAIL, TOKEN));
 
         assertTrue(ex.getMessage().contains("not eligible"));
+        verify(voteRecordRepository, never()).save(any(VoteRecord.class));
+    }
+
+    @Test
+    void rejectsVoterWhoHasNotSetTheirOwnPassword() {
+        VoterProfile notActivated = eligibleVoter();
+        notActivated.setMustChangePassword(true);
+        when(electionClient.getElection(1L)).thenReturn(activeOrganizationElection());
+        when(authClient.getMyProfile(TOKEN)).thenReturn(notActivated);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> votingService.castVote(request(1L, 10L), EMAIL, TOKEN));
+
+        assertTrue(ex.getMessage().contains("set your own password"));
+        verify(voteRecordRepository, never()).save(any(VoteRecord.class));
+        verify(resultClient, never()).recordVote(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    void rejectsDeactivatedVoterEvenWithAValidToken() {
+        VoterProfile deactivated = eligibleVoter();
+        deactivated.setActive(false);
+        when(electionClient.getElection(1L)).thenReturn(activeOrganizationElection());
+        when(authClient.getMyProfile(TOKEN)).thenReturn(deactivated);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> votingService.castVote(request(1L, 10L), EMAIL, TOKEN));
+
+        assertTrue(ex.getMessage().contains("deactivated"));
+        verify(voteRecordRepository, never()).save(any(VoteRecord.class));
+    }
+
+    @Test
+    void rejectsVoteWhenAccountStateIsMissingFromTheProfile() {
+        VoterProfile unknownState = eligibleVoter();
+        unknownState.setActive(null);
+        unknownState.setMustChangePassword(null);
+        when(electionClient.getElection(1L)).thenReturn(activeOrganizationElection());
+        when(authClient.getMyProfile(TOKEN)).thenReturn(unknownState);
+
+        assertThrows(RuntimeException.class,
+                () -> votingService.castVote(request(1L, 10L), EMAIL, TOKEN));
+
         verify(voteRecordRepository, never()).save(any(VoteRecord.class));
     }
 

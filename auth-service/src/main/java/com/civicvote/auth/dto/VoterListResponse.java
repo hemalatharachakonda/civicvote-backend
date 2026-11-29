@@ -18,4 +18,7 @@ public class VoterListResponse {
 
     @JsonProperty("isActive")
     private boolean active;
+
+    // true once the voter has set their own password
+    private boolean activated;
 }

@@ -15,4 +15,7 @@ public class ProfileResponse {
     private String state;
     private String organization;
     private String city;
+    // Live account state, read by the Voting Service before it accepts a vote
+    private boolean active;
+    private boolean mustChangePassword;
 }
